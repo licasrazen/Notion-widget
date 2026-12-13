@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Hydroponic · Port log</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #151515;
+      --muted: #8b8b8b;
+      --line: #d9d9d9;
+      --soft: #f6f6f4;
+      --green: #3c7958;
+      font-family: Inter, "Pretendard", "Noto Sans KR", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #fff; color: var(--ink); }
+    .page { width: min(1120px, 100%); margin: 0 auto; padding: 36px 34px 30px; }
+    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+    h1 { margin: 0; font-size: clamp(30px, 5vw, 52px); line-height: 1; letter-spacing: -.055em; font-weight: 820; }
+    .subtitle { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+    .datebar { display: flex; align-items: center; gap: 12px; padding-bottom: 2px; }
+    #dateLabel { min-width: 148px; text-align: center; font-size: 14px; font-weight: 650; }
+    button { border: 0; background: transparent; color: var(--ink); cursor: pointer; font: inherit; }
+    .arrow { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; font-size: 19px; line-height: 1; }
+    .arrow:hover, .today:hover { background: var(--soft); }
+    .today { border: 1px solid var(--line); border-radius: 18px; padding: 7px 12px; color: #666; font-size: 12px; }
+    .rule { height: 1px; background: var(--line); margin: 28px 0 20px; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .section-head h2 { margin: 0; color: var(--muted); font-size: 14px; font-weight: 650; }
+    .counts { color: var(--muted); font-size: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+    .port, .blocked { min-height: 144px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 13px; }
+    .port { position: relative; background: #fff; transition: background .15s ease; }
+    .port:hover { background: #fcfcfa; }
+    .port-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .number { color: #777; font-size: 12px; font-weight: 600; }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #d8d8d8; }
+    .plant { display: block; width: 100%; margin: 24px 0 10px; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-family: inherit; font-size: 16px; font-weight: 700; line-height: 1.3; letter-spacing: -.02em; }
+    .plant:empty::before { content: attr(data-placeholder); color: #b0b0b0; font-weight: 450; }
+    select { max-width: 100%; border: 0; border-radius: 12px; padding: 5px 9px; appearance: none; font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1.25; cursor: pointer; background: #f2f2f2; color: #777; }
+    .s-unknown .status-dot { background: #cfcfcf; }
+    .s-sprout .status-dot { background: #e4bc55; }
+    .s-sprouted .status-dot { background: #4b83c5; }
+    .s-growing .status-dot { background: #40815a; }
+    .s-algae .status-dot { background: #83b72d; }
+    .s-mold .status-dot { background: #9a79ba; }
+    .s-sprout select { background: #fbf4dc; color: #8b702c; }
+    .s-sprouted select { background: #e8f0fb; color: #315f99; }
+    .s-growing select { background: #e6f1e9; color: #376a4a; }
+    .s-algae select { background: #eff6dc; color: #54751c; }
+    .s-mold select { background: #f0eaf7; color: #765e91; }
+    .blocked { display: grid; place-items: center; color: #aaa; background: #fafafa; font-size: 12px; letter-spacing: .04em; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-top: 18px; color: #777; font-size: 11px; }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+    .hint { margin: 22px 0 0; color: #aaa; font-size: 11px; }
+    @media (max-width: 700px) {
+      .page { padding: 24px 16px; }
+      header { align-items: flex-start; flex-direction: column; }
+      .datebar { width: 100%; justify-content: flex-start; }
+      .grid { grid-template-columns: repeat(5, minmax(92px, 1fr)); overflow-x: auto; }
+      .port, .blocked { min-height: 124px; padding: 10px; }
+      .plant { font-size: 14px; margin-top: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div>
+        <h1>hydroponic</h1>
+        <p class="subtitle">14 ports · daily log</p>
+      </div>
+      <nav class="datebar" aria-label="날짜 이동">
+        <button class="arrow" id="prev" aria-label="이전 날짜">‹</button>
+        <strong id="dateLabel"></strong>
+        <button class="arrow" id="next" aria-label="다음 날짜">›</button>
+        <button class="today" id="today">오늘</button>
+      </nav>
+    </header>
+    <div class="rule"></div>
+    <section aria-label="수경재배기 포트 현황">
+      <div class="section-head">
+        <h2>PORT MAP</h2>
+        <span class="counts" id="counts"></span>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="legend" aria-label="상태 범례">
+        <span><i style="background:#cfcfcf"></i>미확인</span>
+        <span><i style="background:#e4bc55"></i>발아 중</span>
+        <span><i style="background:#4b83c5"></i>발아함</span>
+        <span><i style="background:#40815a"></i>생장 중</span>
+        <span><i style="background:#83b72d"></i>녹조</span>
+        <span><i style="background:#9a79ba"></i>곰팡이</span>
+      </div>
+    </section>
+    <p class="hint">포트 이름과 상태를 수정하면 이 브라우저에 날짜별로 저장됩니다.</p>
+  </main>
+  <script>
+    const statuses = [
+      ["unknown", "미확인"], ["sprout", "발아 중"], ["sprouted", "발아함"],
+      ["growing", "생장 중"], ["algae", "녹조"], ["mold", "곰팡이"]
+    ];
+    const ports = [...Array(14)].map((_, i) => i + 1);
+    const blockedAfter = 12;
+    const todayKey = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+    let date = todayKey();
+    const key = d => `hydroponic-port-log:${d}`;
+    const fresh = () => Object.fromEntries(ports.map(n => [n, { plant: "", status: "unknown" }]));
+    const read = d => { try { return { ...fresh(), ...JSON.parse(localStorage.getItem(key(d)) || "{}") }; } catch { return fresh(); } };
+    let entries = read(date);
+    const grid = document.getElementById("grid");
+    function dateText(d) {
+      const [y, m, day] = d.split("-").map(Number);
+      return new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Seoul" }).format(new Date(Date.UTC(y, m - 1, day, 12)));
+    }
+    function save() { localStorage.setItem(key(date), JSON.stringify(entries)); updateCounts(); }
+    function updateCounts() {
+      const values = Object.values(entries);
+      const germinated = values.filter(x => x.status === "sprouted" || x.status === "growing").length;
+      const recorded = values.filter(x => x.status !== "unknown").length;
+      document.getElementById("counts").textContent = `발아 ${germinated}개 · 기록 ${recorded} / 14`;
+    }
+    function render() {
+      document.getElementById("dateLabel").textContent = dateText(date);
+      grid.replaceChildren();
+      ports.forEach((n, i) => {
+        if (i === blockedAfter) {
+          const block = document.createElement("div"); block.className = "blocked"; block.textContent = "— 막힘 —"; grid.append(block);
+        }
+        const item = entries[n] || { plant: "", status: "unknown" };
+        const card = document.createElement("article"); card.className = `port s-${item.status}`;
+        const top = document.createElement("div"); top.className = "port-top";
+        const number = document.createElement("span"); number.className = "number"; number.textContent = String(n).padStart(2, "0");
+        const dot = document.createElement("i"); dot.className = "status-dot"; dot.setAttribute("aria-hidden", "true"); top.append(number, dot);
+        const plant = document.createElement("div"); plant.className = "plant"; plant.contentEditable = "true"; plant.setAttribute("role", "textbox"); plant.setAttribute("aria-label", `포트 ${n} 작물 이름`); plant.dataset.placeholder = "작물 입력"; plant.textContent = item.plant || "";
+        plant.addEventListener("input", () => { entries[n].plant = plant.textContent.trim(); save(); });
+        const select = document.createElement("select"); select.setAttribute("aria-label", `포트 ${n} 상태`);
+        statuses.forEach(([value, label]) => { const opt = document.createElement("option"); opt.value = value; opt.textContent = label; select.append(opt); });
+        select.value = item.status; select.addEventListener("change", () => { entries[n].status = select.value; card.className = `port s-${select.value}`; save(); });
+        card.append(top, plant, select); grid.append(card);
+      });
+      updateCounts();
+    }
+    function shift(days) {
+      const [y, m, d] = date.split("-").map(Number); const next = new Date(Date.UTC(y, m - 1, d + days, 12));
+      date = new Intl.DateTimeFormat("sv-SE", { timeZone: "UTC" }).format(next); entries = read(date); render();
+    }
+    document.getElementById("prev").addEventListener("click", () => shift(-1));
+    document.getElementById("next").addEventListener("click", () => shift(1));
+    document.getElementById("today").addEventListener("click", () => { date = todayKey(); entries = read(date); render(); });
+    render();
+  </script>
+</body>
+</html>
