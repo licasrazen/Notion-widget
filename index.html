@@ -100,6 +100,10 @@
     <p class="hint">포트 이름과 상태를 수정하면 이 브라우저에 날짜별로 저장됩니다.</p>
   </main>
   <script>
+    const params = new URLSearchParams(location.search);
+    const unit = (params.get("unit") || "01").replace(/[^0-9A-Za-z_-]/g, "") || "01";
+    document.querySelector("h1").textContent = `재배기 ${unit}`;
+    document.title = `재배기 ${unit} · Port log`;
     const statuses = [
       ["unknown", "미확인"], ["sprout", "발아 중"], ["sprouted", "발아함"],
       ["growing", "생장 중"], ["algae", "녹조"], ["mold", "곰팡이"]
@@ -108,7 +112,7 @@
     const blockedAfter = 12;
     const todayKey = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
     let date = todayKey();
-    const key = d => `hydroponic-port-log:${d}`;
+    const key = d => `hydroponic-port-log:${unit}:${d}`;
     const fresh = () => Object.fromEntries(ports.map(n => [n, { plant: "", status: "unknown" }]));
     const read = d => { try { return { ...fresh(), ...JSON.parse(localStorage.getItem(key(d)) || "{}") }; } catch { return fresh(); } };
     let entries = read(date);
