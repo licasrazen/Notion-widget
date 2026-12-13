@@ -65,6 +65,33 @@
       .port, .blocked { min-height: 124px; padding: 10px; }
       .plant { font-size: 14px; margin-top: 20px; }
     }
+    /* Notion's four-unit row gives each embed about 427 × 320 px. */
+    @media (max-width: 500px) {
+      .page { width: 100%; padding: 8px 10px 6px; }
+      header { align-items: center; flex-direction: row; gap: 4px; }
+      h1 { font-size: clamp(17px, 5vw, 22px); letter-spacing: -.045em; }
+      .subtitle { margin-top: 3px; font-size: 9px; }
+      .datebar { width: auto; justify-content: flex-end; gap: 3px; padding: 0; }
+      .arrow { width: 23px; height: 23px; flex: 0 0 23px; font-size: 15px; }
+      #dateLabel { min-width: 94px; font-size: 9px; }
+      .today { padding: 4px 6px; font-size: 9px; white-space: nowrap; }
+      .rule { margin: 8px 0 7px; }
+      .section-head { gap: 4px; margin-bottom: 4px; }
+      .section-head h2 { font-size: 9px; }
+      .counts { font-size: 8px; white-space: nowrap; }
+      .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; }
+      .port, .blocked { min-width: 0; min-height: 56px; padding: 4px 3px; }
+      .port-top { gap: 2px; }
+      .number { font-size: 8px; }
+      .status-dot { width: 6px; height: 6px; flex: 0 0 6px; }
+      .plant { margin: 5px 0 3px; min-height: 13px; font-size: 10px; line-height: 1.15; letter-spacing: -.035em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      select { max-width: 100%; padding: 2px 3px; border-radius: 7px; font-size: 8px; line-height: 1.1; }
+      .blocked { font-size: 8px; letter-spacing: 0; }
+      .legend { gap: 3px 7px; padding-top: 6px; font-size: 8px; }
+      .legend span { gap: 3px; }
+      .legend i { width: 6px; height: 6px; }
+      .hint { margin: 6px 0 0; font-size: 8px; line-height: 1.1; }
+    }
   </style>
 </head>
 <body>
