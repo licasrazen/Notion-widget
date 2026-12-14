@@ -127,63 +127,144 @@
     <p class="hint">포트 이름과 상태를 수정하면 이 브라우저에 날짜별로 저장됩니다.</p>
   </main>
   <script>
+<script>
     const params = new URLSearchParams(location.search);
     const unit = (params.get("unit") || "01").replace(/[^0-9A-Za-z_-]/g, "") || "01";
+    const API = "https://hydroponic-api.licasrazen.workers.dev";
+
     document.querySelector("h1").textContent = `재배기 ${unit}`;
     document.title = `재배기 ${unit} · Port log`;
+
     const statuses = [
       ["unknown", "미확인"], ["sprout", "발아 중"], ["sprouted", "발아함"],
       ["growing", "생장 중"], ["algae", "녹조"], ["mold", "곰팡이"]
     ];
+    const statusLabels = Object.fromEntries(statuses);
     const ports = [...Array(14)].map((_, i) => i + 1);
     const blockedAfter = 12;
     const todayKey = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+
     let date = todayKey();
-    const key = d => `hydroponic-port-log:${unit}:${d}`;
-    const fresh = () => Object.fromEntries(ports.map(n => [n, { plant: "", status: "unknown" }]));
-    const read = d => { try { return { ...fresh(), ...JSON.parse(localStorage.getItem(key(d)) || "{}") }; } catch { return fresh(); } };
-    let entries = read(date);
+    let entries = Object.fromEntries(ports.map(n => [n, { plant: "", status: "unknown" }]));
+
     const grid = document.getElementById("grid");
+    const hint = document.querySelector(".hint");
+    let loading = false;
+
     function dateText(d) {
       const [y, m, day] = d.split("-").map(Number);
-      return new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Seoul" }).format(new Date(Date.UTC(y, m - 1, day, 12)));
+      return new Intl.DateTimeFormat("ko-KR", {
+        year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Seoul"
+      }).format(new Date(Date.UTC(y, m - 1, day, 12)));
     }
-    function save() { localStorage.setItem(key(date), JSON.stringify(entries)); updateCounts(); }
+
     function updateCounts() {
       const values = Object.values(entries);
       const germinated = values.filter(x => x.status === "sprouted" || x.status === "growing").length;
       const recorded = values.filter(x => x.status !== "unknown").length;
       document.getElementById("counts").textContent = `발아 ${germinated}개 · 기록 ${recorded} / 14`;
     }
+
     function render() {
       document.getElementById("dateLabel").textContent = dateText(date);
       grid.replaceChildren();
+
       ports.forEach((n, i) => {
         if (i === blockedAfter) {
-          const block = document.createElement("div"); block.className = "blocked"; block.textContent = "— 막힘 —"; grid.append(block);
+          const block = document.createElement("div");
+          block.className = "blocked";
+          block.textContent = "— 막힘 —";
+          grid.append(block);
         }
+
         const item = entries[n] || { plant: "", status: "unknown" };
-        const card = document.createElement("article"); card.className = `port s-${item.status}`;
-        const top = document.createElement("div"); top.className = "port-top";
-        const number = document.createElement("span"); number.className = "number"; number.textContent = String(n).padStart(2, "0");
-        const dot = document.createElement("i"); dot.className = "status-dot"; dot.setAttribute("aria-hidden", "true"); top.append(number, dot);
-        const plant = document.createElement("div"); plant.className = "plant"; plant.contentEditable = "true"; plant.setAttribute("role", "textbox"); plant.setAttribute("aria-label", `포트 ${n} 작물 이름`); plant.dataset.placeholder = "작물 입력"; plant.textContent = item.plant || "";
-        plant.addEventListener("input", () => { entries[n].plant = plant.textContent.trim(); save(); });
-        const select = document.createElement("select"); select.setAttribute("aria-label", `포트 ${n} 상태`);
-        statuses.forEach(([value, label]) => { const opt = document.createElement("option"); opt.value = value; opt.textContent = label; select.append(opt); });
-        select.value = item.status; select.addEventListener("change", () => { entries[n].status = select.value; card.className = `port s-${select.value}`; save(); });
-        card.append(top, plant, select); grid.append(card);
+        const status = statusLabels[item.status] ? item.status : "unknown";
+
+        const card = document.createElement("article");
+        card.className = `port s-${status}`;
+
+        const top = document.createElement("div");
+        top.className = "port-top";
+
+        const number = document.createElement("span");
+        number.className = "number";
+        number.textContent = String(n).padStart(2, "0");
+
+        const dot = document.createElement("i");
+        dot.className = "status-dot";
+        dot.setAttribute("aria-hidden", "true");
+        top.append(number, dot);
+
+        const plant = document.createElement("div");
+        plant.className = "plant";
+        plant.textContent = item.plant || "작물 없음";
+        if (!item.plant) plant.style.color = "#b0b0b0";
+
+        const label = document.createElement("span");
+        label.className = "status-label";
+        label.textContent = statusLabels[status];
+        label.style.cssText = "display:inline-block;border-radius:12px;padding:4px 7px;font-size:10px;font-weight:600;background:#f2f2f2;color:#777;";
+
+        card.append(top, plant, label);
+        grid.append(card);
       });
+
       updateCounts();
     }
-    function shift(days) {
-      const [y, m, d] = date.split("-").map(Number); const next = new Date(Date.UTC(y, m - 1, d + days, 12));
-      date = new Intl.DateTimeFormat("sv-SE", { timeZone: "UTC" }).format(next); entries = read(date); render();
+
+    async function load(showError = true) {
+      if (loading) return;
+      loading = true;
+
+      try {
+        const url = new URL(API);
+        url.searchParams.set("unit", unit);
+        url.searchParams.set("date", date);
+
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`API 오류 (${res.status})`);
+
+        const data = await res.json();
+        if (!data.entries || typeof data.entries !== "object") {
+          throw new Error("데이터 형식 오류");
+        }
+
+        entries = Object.fromEntries(ports.map(n => {
+          const item = data.entries[n] || data.entries[String(n)] || {};
+          return [n, {
+            plant: typeof item.plant === "string" ? item.plant : "",
+            status: statusLabels[item.status] ? item.status : "unknown"
+          }];
+        }));
+
+        render();
+        hint.textContent = "단축어에서 변경한 내용이 자동으로 반영됩니다.";
+      } catch (err) {
+        if (showError) {
+          hint.textContent = "데이터를 불러오지 못했습니다. Worker 주소와 연결 상태를 확인해 주세요.";
+        }
+        console.error(err);
+      } finally {
+        loading = false;
+      }
     }
+
+    function shift(days) {
+      const [y, m, d] = date.split("-").map(Number);
+      const next = new Date(Date.UTC(y, m - 1, d + days, 12));
+      date = new Intl.DateTimeFormat("sv-SE", { timeZone: "UTC" }).format(next);
+      load();
+    }
+
     document.getElementById("prev").addEventListener("click", () => shift(-1));
     document.getElementById("next").addEventListener("click", () => shift(1));
-    document.getElementById("today").addEventListener("click", () => { date = todayKey(); entries = read(date); render(); });
-    render();
-  </script>
+    document.getElementById("today").addEventListener("click", () => {
+      date = todayKey();
+      load();
+    });
+
+    load();
+    setInterval(load, 15000);
+</script>
 </body>
 </html>
