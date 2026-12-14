@@ -127,7 +127,6 @@
     <p class="hint">포트 이름과 상태를 수정하면 이 브라우저에 날짜별로 저장됩니다.</p>
   </main>
   <script>
-<script>
     const params = new URLSearchParams(location.search);
     const unit = (params.get("unit") || "01").replace(/[^0-9A-Za-z_-]/g, "") || "01";
     const API = "https://hydroponic-api.licasrazen.workers.dev";
